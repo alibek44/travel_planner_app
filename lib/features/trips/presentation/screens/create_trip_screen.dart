@@ -94,12 +94,15 @@ class _CreateTripScreenState extends ConsumerState<CreateTripScreen> {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
 
+    final dest = _selectedDestination ?? _destinationCtrl.text.trim().nullIfEmpty;
+
     final trip = TripEntity(
       id: _uuid.v4(),
       userId: user.id,
       title: _titleCtrl.text.trim(),
-      destination: _selectedDestination ?? _destinationCtrl.text.trim().nullIfEmpty,
+      destination: dest,
       description: _descCtrl.text.trim().nullIfEmpty,
+      coverImageUrl: tripCoverImageFor(dest ?? _titleCtrl.text.trim()),
       startDate: _startDate!,
       endDate: _endDate!,
       createdAt: DateTime.now(),
@@ -379,6 +382,63 @@ class _DatePickerTile extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Cover image resolver ───────────────────────────────────────────────────
+// Public so TripsListScreen can call it to back-fill images for existing trips.
+//
+// Returns a curated Unsplash photo for well-known cities; falls back to a
+// deterministic Picsum image (seed = destination text) so every trip always
+// has a real cover photo — no API key required.
+String tripCoverImageFor(String text) {
+  final lower = text.toLowerCase();
+
+  const curated = <String, String>{
+    'paris':       'photo-1502602898657-3e91760cbb34',
+    'london':      'photo-1513635269975-59663e0ac1ad',
+    'tokyo':       'photo-1540959733332-eab4deabeeaf',
+    'new york':    'photo-1496442226666-8d4d0e62e6e9',
+    'bali':        'photo-1537996194471-e657df975ab4',
+    'barcelona':   'photo-1583422409516-2895a77efded',
+    'rome':        'photo-1552832230-c0197dd311b5',
+    'dubai':       'photo-1512453979798-5ea266f8880c',
+    'singapore':   'photo-1525625293386-3f8f99389edd',
+    'istanbul':    'photo-1524231757912-21f4fe3a7200',
+    'amsterdam':   'photo-1534351590666-13e3e96b5702',
+    'prague':      'photo-1541849546-216549ae216d',
+    'vienna':      'photo-1516550893923-42d28e5677af',
+    'athens':      'photo-1603565816030-6b389eeb23cb',
+    'madrid':      'photo-1543783207-ec64e4d95325',
+    'berlin':      'photo-1560969184-10fe8719e047',
+    'sydney':      'photo-1506973035872-a4ec16b8e8d9',
+    'maldives':    'photo-1573843981267-be1999ff37cd',
+    'santorini':   'photo-1533105079780-92b9be482077',
+    'new zealand': 'photo-1507699622108-4be3abd695ad',
+    'kyoto':       'photo-1493976040374-85c8e12f0c0e',
+    'seoul':       'photo-1534274988757-a28bf1a57c17',
+    'bangkok':     'photo-1508009603885-50cf7c579365',
+    'miami':       'photo-1506905925346-21bda4d32df4',
+    'los angeles': 'photo-1534190760961-74e8c1c5c3da',
+    'chicago':     'photo-1494522855154-9297ac14b55f',
+    'toronto':     'photo-1523978591478-c753949ff840',
+    'mexico city': 'photo-1518105779142-d975f22f1b0a',
+    'rio':         'photo-1483729558449-99ef09a8c325',
+    'cairo':       'photo-1572252009286-268acec5ca0a',
+    'almaty':      'photo-1590924151034-d4ed57d47f01',
+    'kazakhstan':  'photo-1590924151034-d4ed57d47f01',
+    'алматы':      'photo-1590924151034-d4ed57d47f01',
+  };
+
+  for (final entry in curated.entries) {
+    if (lower.contains(entry.key)) {
+      return 'https://images.unsplash.com/${entry.value}'
+          '?w=600&auto=format&fit=crop';
+    }
+  }
+
+  // Deterministic fallback — consistent beautiful photo keyed on destination
+  final seed = Uri.encodeComponent(text.split(',').first.trim());
+  return 'https://picsum.photos/seed/$seed/600/400';
 }
 
 extension _StringExt on String {

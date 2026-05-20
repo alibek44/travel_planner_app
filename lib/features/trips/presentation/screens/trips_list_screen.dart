@@ -6,6 +6,7 @@ import 'package:travel_planner_app/core/router/app_router.dart';
 import 'package:travel_planner_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:travel_planner_app/features/trips/domain/entities/trip_entity.dart';
 import 'package:travel_planner_app/features/trips/presentation/providers/trips_providers.dart';
+import 'package:travel_planner_app/features/trips/presentation/screens/create_trip_screen.dart';
 import 'package:travel_planner_app/features/trips/presentation/widgets/trip_card.dart';
 import 'package:travel_planner_app/shared/widgets/app_loading.dart';
 import 'package:travel_planner_app/shared/widgets/empty_state.dart';
@@ -20,6 +21,7 @@ class TripsListScreen extends ConsumerStatefulWidget {
 
 class _TripsListScreenState extends ConsumerState<TripsListScreen> {
   bool _seeded = false;
+  bool _imagePatched = false;
   static const _uuid = Uuid();
 
   // ── Sample trips seeded on first empty load ──────────────────────────────
@@ -68,6 +70,22 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
     }
   }
 
+  // ── Back-fill cover images for trips created before auto-image was added ───
+  Future<void> _patchMissingImages(List<TripEntity> trips) async {
+    if (_imagePatched) return;
+    setState(() => _imagePatched = true);
+
+    final repo = ref.read(tripsRepositoryProvider);
+    for (final trip in trips) {
+      if (trip.coverImageUrl != null) continue;
+      final label = trip.destination ?? trip.title;
+      final patched = trip.copyWith(
+        coverImageUrl: tripCoverImageFor(label),
+      );
+      await repo.updateTrip(patched);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
@@ -98,6 +116,14 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
             if (trips.isEmpty && !_seeded) {
               WidgetsBinding.instance.addPostFrameCallback(
                 (_) => _seedSampleTrips(user.id),
+              );
+            }
+
+            // Back-fill cover images for any trip that has none
+            if (!_imagePatched &&
+                trips.any((t) => t.coverImageUrl == null)) {
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _patchMissingImages(trips),
               );
             }
 
