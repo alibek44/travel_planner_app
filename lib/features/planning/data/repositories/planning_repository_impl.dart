@@ -84,10 +84,18 @@ class PlanningRepositoryImpl implements PlanningRepository {
     }
   }
 
+  // Guard against the race where Firestore emits an empty snapshot before
+  // the server data arrives, which would silently wipe valid local rows.
+  // We skip the upsert when the remote list is empty AND local already
+  // has data — only overwrite when remote has authoritative items.
   Future<void> _syncFromRemote(String tripId) async {
     try {
-      final items = await remote.watchItems(tripId).first;
-      await local.upsertAll(items);
+      final remote = await this.remote.watchItems(tripId).first;
+      if (remote.isEmpty) {
+        final local = await this.local.getItems(tripId);
+        if (local.isNotEmpty) return; // local data is authoritative; skip
+      }
+      await local.upsertAll(remote);
     } catch (_) {}
   }
 }
